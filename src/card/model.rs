@@ -33,6 +33,10 @@ pub struct Card {
     pub effect: String,
     pub trigger: Option<String>,
     // pub notes: String,
+
+    // Product the card was obtained from ("Information Obtained" / 入手情報). `None` when the
+    // card page has no such block.
+    pub info_obtained: Option<String>,
 }
 
 impl fmt::Display for Card {

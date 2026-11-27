@@ -49,6 +49,7 @@ impl CardScraper {
         let types = Self::fetch_types(dl_elem)?;
         let effect = Self::fetch_effect(dl_elem)?;
         let trigger = Self::fetch_trigger(dl_elem)?;
+        let info_obtained = Self::fetch_info_obtained(dl_elem)?;
 
         let card = Card {
             id,
@@ -67,6 +68,7 @@ impl CardScraper {
             types,
             effect,
             trigger,
+            info_obtained,
         };
 
         trace!("processed card: `{}`", card);
@@ -401,6 +403,28 @@ impl CardScraper {
         Ok(None)
     }
 
+    pub fn fetch_info_obtained(element: ElementRef) -> Result<Option<String>> {
+        let sel = "dd div.getInfo";
+        trace!("fetching card.info_obtained ({})...", sel);
+
+        let Ok(info_div) = Self::get_child_node(element, sel.to_string()) else {
+            trace!("card.info_obtained no html found");
+            return Ok(None);
+        };
+
+        // Only the div's own text: it also holds the <h3> label and a button column.
+        let text = info_div
+            .children()
+            .filter_map(|child| child.value().as_text())
+            .map(|text| text.text.to_string())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        trace!("fetched card.info_obtained: {}", text);
+
+        Ok(Some(text))
+    }
+
     fn strip_html_tags(value: &str) -> Result<String> {
         let html = FIRST_H3.replace(value, "");
         let html = Self::replace_attribute_tags(&html);
@@ -483,6 +507,31 @@ mod tests {
         let dl = CardScraper::get_dl_node(&html, "OP01-001".to_string())?;
 
         assert_eq!("Shachi & Penguin", CardScraper::fetch_name(dl)?);
+        Ok(())
+    }
+
+    #[test]
+    fn fetch_info_obtained_returns_only_the_product_text() -> Result<()> {
+        let html = Html::parse_fragment(
+            r#"<dl id="OP06-101_p3"><dd><div class="rightCol"><div class="getInfo"><h3>Information Obtained</h3>Pirates League Three Captains Battle &amp; Support Crew Battle      <div class="getInfoBtnCol"><a href="./?search=true&series=569901" class="getInfoBtn">CARDS</a></div></div></div></dd></dl>"#,
+        );
+        let dl = CardScraper::get_dl_node(&html, "OP06-101_p3".to_string())?;
+
+        assert_eq!(
+            Some("Pirates League Three Captains Battle & Support Crew Battle".to_string()),
+            CardScraper::fetch_info_obtained(dl)?
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn fetch_info_obtained_without_the_block_returns_none() -> Result<()> {
+        let html = Html::parse_fragment(
+            r#"<dl id="OP01-001"><dd><div class="rightCol"></div></dd></dl>"#,
+        );
+        let dl = CardScraper::get_dl_node(&html, "OP01-001".to_string())?;
+
+        assert_eq!(None, CardScraper::fetch_info_obtained(dl)?);
         Ok(())
     }
 
