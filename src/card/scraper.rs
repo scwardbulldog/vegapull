@@ -404,7 +404,8 @@ impl CardScraper {
     }
 
     pub fn fetch_info_obtained(element: ElementRef) -> Result<Option<String>> {
-        let sel = "dd div.getInfo";
+        // Some cards also carry a second `div.getInfo.remarks` ("Remarks") block.
+        let sel = "dd div.getInfo:not(.remarks)";
         trace!("fetching card.info_obtained ({})...", sel);
 
         let Ok(info_div) = Self::get_child_node(element, sel.to_string()) else {
@@ -531,6 +532,61 @@ mod tests {
         let dl = CardScraper::get_dl_node(&html, "OP01-001".to_string())?;
 
         assert_eq!(None, CardScraper::fetch_info_obtained(dl)?);
+        Ok(())
+    }
+
+    #[test]
+    fn fetch_info_obtained_ignores_the_remarks_block() -> Result<()> {
+        let html = Html::parse_fragment(
+            r#"<dl id="OP01-070_p2"><dd><div class="rightCol"><div class="getInfo"><h3>Information Obtained</h3>Flagship Battle<div class="getInfoBtnCol"></div></div><div class="getInfo remarks"><h3>Remarks</h3><a href="/topics/058.php">Apology</a></div></div></dd></dl>"#,
+        );
+        let dl = CardScraper::get_dl_node(&html, "OP01-070_p2".to_string())?;
+
+        assert_eq!(
+            Some("Flagship Battle".to_string()),
+            CardScraper::fetch_info_obtained(dl)?
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn fetch_info_obtained_with_only_a_remarks_block_returns_none() -> Result<()> {
+        let html = Html::parse_fragment(
+            r#"<dl id="OP01-070_p2"><dd><div class="rightCol"><div class="getInfo remarks"><h3>Remarks</h3><a href="/topics/058.php">Apology</a></div></div></dd></dl>"#,
+        );
+        let dl = CardScraper::get_dl_node(&html, "OP01-070_p2".to_string())?;
+
+        assert_eq!(None, CardScraper::fetch_info_obtained(dl)?);
+        Ok(())
+    }
+
+    #[test]
+    fn create_card_keeps_info_obtained_when_a_remarks_block_follows() -> Result<()> {
+        let localizer: Localizer = toml::from_str(crate::localizer::JP_LOCALE_RAW)?;
+        let html = Html::parse_fragment(include_str!("fixtures/jp_remarks_op01_070_p2.html"));
+
+        let card = CardScraper::create_card(&localizer, &html, "OP01-070_p2", "550901")?;
+
+        assert_eq!(
+            Some("フラッグシップバトル2024 1月優勝記念品".to_string()),
+            card.info_obtained
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn create_card_keeps_jp_p_160_despite_the_category_typo() -> Result<()> {
+        let localizer: Localizer = toml::from_str(crate::localizer::JP_LOCALE_RAW)?;
+        let html = Html::parse_fragment(include_str!("fixtures/jp_category_typo_p_160.html"));
+
+        let card = CardScraper::create_card(&localizer, &html, "P-160", "550901")?;
+
+        assert_eq!("P-160", card.id);
+        assert_eq!(CardCategory::Character, card.category);
+        assert_eq!(
+            Some("交流会 2026年11月開催記念品".to_string()),
+            card.info_obtained
+        );
         Ok(())
     }
 

@@ -33,3 +33,9 @@ leader = "L"
 special = "SPカード"
 treasure_rare = "TR"
 promo = "P"
+
+# Bandai misspells the category of P-160 as "キャラクタークター".
+[aliases]
+
+[aliases.categories]
+character = ["キャラクタークター"]
