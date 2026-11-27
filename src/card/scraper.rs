@@ -526,9 +526,8 @@ mod tests {
 
     #[test]
     fn fetch_info_obtained_without_the_block_returns_none() -> Result<()> {
-        let html = Html::parse_fragment(
-            r#"<dl id="OP01-001"><dd><div class="rightCol"></div></dd></dl>"#,
-        );
+        let html =
+            Html::parse_fragment(r#"<dl id="OP01-001"><dd><div class="rightCol"></div></dd></dl>"#);
         let dl = CardScraper::get_dl_node(&html, "OP01-001".to_string())?;
 
         assert_eq!(None, CardScraper::fetch_info_obtained(dl)?);
